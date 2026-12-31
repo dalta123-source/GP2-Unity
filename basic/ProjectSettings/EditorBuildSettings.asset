@@ -6,17 +6,17 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/TitleScene.unity
-    guid: 97b78ac61c0fc3747832d624f8b5f74e
+    path: Assets/Scenes/MiningForge/TitleScene.unity
+    guid: 4ee243e6ba6b340479065c193eb0e04f
   - enabled: 1
-    path: Assets/Scenes/GameScene.unity
-    guid: c5007494193ebb34997e97f4d83105e5
+    path: Assets/Scenes/MiningForge/PlayScene.unity
+    guid: bc73917364c60aa45947df3e04590688
   - enabled: 1
-    path: Assets/Scenes/ResultScene.unity
-    guid: b36b135067232704bb4420e2d24d304f
+    path: Assets/Scenes/MiningForge/ResultScene.unity
+    guid: 07f598594fdefbb419922ca3676943da
   - enabled: 1
-    path: Assets/Scenes/ShopScene.unity
-    guid: e4eedae3d30d41548875e722c6322b8e
+    path: Assets/Scenes/MiningForge/ShopScene.unity
+    guid: b65d0b99134d70b4daea36eaa77d2df4
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

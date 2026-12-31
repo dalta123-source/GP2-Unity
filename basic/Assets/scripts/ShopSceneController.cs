@@ -1,129 +1,130 @@
+using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace OreMiningGame
+namespace MiningForge
 {
-    public class ShopSceneController : MonoBehaviour
+    public sealed class ShopSceneController : MonoBehaviour
     {
-        [Header("Shop Texts & Upgrade Buttons")]
-        public TextMeshProUGUI shopGoldText;
-        public TextMeshProUGUI durationUpgradeText;
-        public Button buyDurationButton;
-        public TextMeshProUGUI powerUpgradeText;
-        public Button buyPowerButton;
-        public TextMeshProUGUI rangeUpgradeText;
-        public Button buyRangeButton;
+        [Header("UI References")]
+        [SerializeField] private TMP_Text shopStatusText;
+        [SerializeField] private TMP_Text feedbackText;
+
+        [Header("Sell & Tool Upgrade Buttons")]
+        [SerializeField] private Button sellAllButton;
+        [SerializeField] private Button upgradePickaxeButton;
+        [SerializeField] private Button upgradeTimeButton;
+        [SerializeField] private Button upgradeMultiDropButton;
+
+        [Header("Recipe Unlock Buttons")]
+        [SerializeField] private Button unlockIronBladeButton;
+        [SerializeField] private Button unlockGemRingButton;
+        [SerializeField] private Button unlockRoyalAmuletButton;
 
         [Header("Navigation Buttons")]
-        public Button nextRoundButton;
-        public Button backToTitleButton;
+        [SerializeField] private Button playAgainButton;
+        [SerializeField] private Button backToTitleButton;
 
         private void Awake()
         {
-            if (buyDurationButton != null)
+            MiningForgeBootstrap.EnsureInitialized();
+
+            if (sellAllButton != null) sellAllButton.onClick.AddListener(HandleSellAll);
+            if (upgradePickaxeButton != null) upgradePickaxeButton.onClick.AddListener(HandleUpgradePickaxe);
+            if (upgradeTimeButton != null) upgradeTimeButton.onClick.AddListener(HandleUpgradeTime);
+            if (upgradeMultiDropButton != null) upgradeMultiDropButton.onClick.AddListener(HandleUpgradeMultiDrop);
+
+            if (unlockIronBladeButton != null) unlockIronBladeButton.onClick.AddListener(() => HandleUnlockRecipe("iron_blade"));
+            if (unlockGemRingButton != null) unlockGemRingButton.onClick.AddListener(() => HandleUnlockRecipe("gem_ring"));
+            if (unlockRoyalAmuletButton != null) unlockRoyalAmuletButton.onClick.AddListener(() => HandleUnlockRecipe("royal_amulet"));
+
+            if (playAgainButton != null)
             {
-                buyDurationButton.onClick.AddListener(BuyDurationUpgrade);
+                playAgainButton.onClick.AddListener(() =>
+                {
+                    MiningForgeBootstrap.BeginNewSession();
+                    SceneManager.LoadScene(MiningForgeBootstrap.PlaySceneName);
+                });
             }
-            if (buyPowerButton != null)
-            {
-                buyPowerButton.onClick.AddListener(BuyPowerUpgrade);
-            }
-            if (buyRangeButton != null)
-            {
-                buyRangeButton.onClick.AddListener(BuyRangeUpgrade);
-            }
-            if (nextRoundButton != null)
-            {
-                nextRoundButton.onClick.AddListener(() => OreMiningSessionState.LoadScene(OreMiningSceneNames.Game));
-            }
-            if (backToTitleButton != null)
-            {
-                backToTitleButton.onClick.AddListener(() => OreMiningSessionState.LoadScene(OreMiningSceneNames.Title));
-            }
+
+            if (backToTitleButton != null) backToTitleButton.onClick.AddListener(() => SceneManager.LoadScene(MiningForgeBootstrap.TitleSceneName));
+            RefreshShop();
         }
 
-        private void Start()
+        private void HandleSellAll()
         {
-            OreMiningSessionState.ApplyAudioSettings();
-            RefreshUI();
+            int gained = MiningForgeBootstrap.SellAllCrafted();
+            SetFeedback(gained > 0 ? $"제작품 판매 완료! +{gained} G" : "판매할 제작품이 없습니다.");
+            RefreshShop();
         }
 
-        private void BuyDurationUpgrade()
+        private void HandleUpgradePickaxe()
         {
-            PlayerUpgradeData upgrades = OreMiningSessionState.Upgrades;
-            int cost = upgrades.DurationCost;
-            if (upgrades.totalGold < cost)
+            bool ok = MiningForgeBootstrap.TryUpgradePickaxe();
+            SetFeedback(ok ? $"곡괭이 강화 완료! Lv.{MiningForgeBootstrap.PickaxeLevel}" : "골드가 부족합니다.");
+            RefreshShop();
+        }
+
+        private void HandleUpgradeTime()
+        {
+            bool ok = MiningForgeBootstrap.TryUpgradeTime();
+            SetFeedback(ok ? $"채굴 시간 연장 완료! Lv.{MiningForgeBootstrap.TimeUpgradeLevel}" : "골드가 부족합니다.");
+            RefreshShop();
+        }
+
+        private void HandleUpgradeMultiDrop()
+        {
+            bool ok = MiningForgeBootstrap.TryUpgradeMultiDrop();
+            SetFeedback(ok ? $"추가 채굴 강화 완료! Lv.{MiningForgeBootstrap.MultiDropLevel}" : "골드가 부족합니다.");
+            RefreshShop();
+        }
+
+        private void HandleUnlockRecipe(string recipeId)
+        {
+            CraftRecipe recipe = MiningForgeBootstrap.FindRecipe(recipeId);
+            if (recipe == null)
             {
                 return;
             }
-            upgrades.totalGold -= cost;
-            upgrades.durationLevel++;
-            RefreshUI();
+
+            if (MiningForgeBootstrap.IsRecipeUnlocked(recipeId))
+            {
+                SetFeedback($"{recipe.DisplayName} 레시피는 이미 해금되어 있습니다.");
+                return;
+            }
+
+            bool ok = MiningForgeBootstrap.TryUnlockRecipe(recipeId);
+            SetFeedback(ok ? $"레시피 구매 완료: {recipe.DisplayName}" : $"골드 부족 (필요: {recipe.UnlockPrice} G)");
+            RefreshShop();
         }
 
-        private void BuyPowerUpgrade()
+        private void RefreshShop()
         {
-            PlayerUpgradeData upgrades = OreMiningSessionState.Upgrades;
-            int cost = upgrades.PowerCost;
-            if (upgrades.totalGold < cost)
+            if (shopStatusText == null)
             {
                 return;
             }
-            upgrades.totalGold -= cost;
-            upgrades.powerLevel++;
-            RefreshUI();
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"보유 골드: {MiningForgeBootstrap.Gold} G");
+            sb.AppendLine(
+                $"도구 강화 - 곡괭이 Lv.{MiningForgeBootstrap.PickaxeLevel} ({MiningForgeBootstrap.GetPickaxeUpgradeCost()} G) | " +
+                $"시간 Lv.{MiningForgeBootstrap.TimeUpgradeLevel} ({MiningForgeBootstrap.GetTimeUpgradeCost()} G) | " +
+                $"추가채굴 Lv.{MiningForgeBootstrap.MultiDropLevel} ({MiningForgeBootstrap.GetMultiDropUpgradeCost()} G)");
+            sb.Append(
+                $"레시피 - 강철 장검:{(MiningForgeBootstrap.IsRecipeUnlocked("iron_blade") ? "해금" : "120G")} | " +
+                $"보석 반지:{(MiningForgeBootstrap.IsRecipeUnlocked("gem_ring") ? "해금" : "90G")} | " +
+                $"심연 목걸이:{(MiningForgeBootstrap.IsRecipeUnlocked("royal_amulet") ? "해금" : "240G")}");
+            shopStatusText.text = sb.ToString();
         }
 
-        private void BuyRangeUpgrade()
+        private void SetFeedback(string message)
         {
-            PlayerUpgradeData upgrades = OreMiningSessionState.Upgrades;
-            int cost = upgrades.RangeCost;
-            if (upgrades.totalGold < cost)
+            if (feedbackText != null)
             {
-                return;
-            }
-            upgrades.totalGold -= cost;
-            upgrades.rangeLevel++;
-            RefreshUI();
-        }
-
-        private void RefreshUI()
-        {
-            PlayerUpgradeData upgrades = OreMiningSessionState.Upgrades;
-
-            if (shopGoldText != null)
-            {
-                shopGoldText.text = $"보유 골드 : {upgrades.totalGold} G";
-            }
-            if (durationUpgradeText != null)
-            {
-                durationUpgradeText.text =
-                    $"광질 시간 추가 Lv.{upgrades.durationLevel}\n현재 {upgrades.CurrentDuration:0}초 -> {upgrades.CurrentDuration + upgrades.durationStepSeconds:0}초 (비용 {upgrades.DurationCost} G)";
-            }
-            if (buyDurationButton != null)
-            {
-                buyDurationButton.interactable = upgrades.totalGold >= upgrades.DurationCost;
-            }
-
-            if (powerUpgradeText != null)
-            {
-                powerUpgradeText.text =
-                    $"곡괭이 공격력 증가 Lv.{upgrades.powerLevel}\n현재 {upgrades.CurrentPower:0} -> {upgrades.CurrentPower + upgrades.powerStep:0} (비용 {upgrades.PowerCost} G)";
-            }
-            if (buyPowerButton != null)
-            {
-                buyPowerButton.interactable = upgrades.totalGold >= upgrades.PowerCost;
-            }
-
-            if (rangeUpgradeText != null)
-            {
-                rangeUpgradeText.text =
-                    $"곡괭이 범위 증가 Lv.{upgrades.rangeLevel}\n현재 {upgrades.CurrentRange:0.00} -> {upgrades.CurrentRange + upgrades.rangeStep:0.00} (비용 {upgrades.RangeCost} G)";
-            }
-            if (buyRangeButton != null)
-            {
-                buyRangeButton.interactable = upgrades.totalGold >= upgrades.RangeCost;
+                feedbackText.text = message;
             }
         }
     }

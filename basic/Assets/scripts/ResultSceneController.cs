@@ -1,50 +1,56 @@
+using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-namespace OreMiningGame
+namespace MiningForge
 {
-    public class ResultSceneController : MonoBehaviour
+    public sealed class ResultSceneController : MonoBehaviour
     {
-        [Header("Result Texts (TMP)")]
-        public TextMeshProUGUI resultCoalText;
-        public TextMeshProUGUI resultIronText;
-        public TextMeshProUGUI resultGoldOreText;
-        public TextMeshProUGUI resultEarnedGoldText;
-        public TextMeshProUGUI resultTotalGoldText;
-
-        [Header("Buttons")]
-        public Button openShopButton;
-        public Button retryGameButton;
-        public Button backToTitleButton;
+        [Header("UI References")]
+        [SerializeField] private TMP_Text resultBodyText;
+        [SerializeField] private Button goShopButton;
+        [SerializeField] private Button replayButton;
+        [SerializeField] private Button titleButton;
 
         private void Awake()
         {
-            if (openShopButton != null)
+            MiningForgeBootstrap.EnsureInitialized();
+
+            if (goShopButton != null) goShopButton.onClick.AddListener(() => SceneManager.LoadScene(MiningForgeBootstrap.ShopSceneName));
+            if (replayButton != null)
             {
-                openShopButton.onClick.AddListener(() => OreMiningSessionState.LoadScene(OreMiningSceneNames.Shop));
+                replayButton.onClick.AddListener(() =>
+                {
+                    MiningForgeBootstrap.BeginNewSession();
+                    SceneManager.LoadScene(MiningForgeBootstrap.PlaySceneName);
+                });
             }
-            if (retryGameButton != null)
-            {
-                retryGameButton.onClick.AddListener(() => OreMiningSessionState.LoadScene(OreMiningSceneNames.Game));
-            }
-            if (backToTitleButton != null)
-            {
-                backToTitleButton.onClick.AddListener(() => OreMiningSessionState.LoadScene(OreMiningSceneNames.Title));
-            }
+
+            if (titleButton != null) titleButton.onClick.AddListener(() => SceneManager.LoadScene(MiningForgeBootstrap.TitleSceneName));
+            RenderResult();
         }
 
-        private void Start()
+        private void RenderResult()
         {
-            OreMiningSessionState.ApplyAudioSettings();
-            RoundHarvestResult result = OreMiningSessionState.LastResult;
-            PlayerUpgradeData upgrades = OreMiningSessionState.Upgrades;
+            if (resultBodyText == null)
+            {
+                return;
+            }
 
-            if (resultCoalText != null) resultCoalText.text = $"석탄 획득 : {result.coalCount}개";
-            if (resultIronText != null) resultIronText.text = $"철광석 획득 : {result.ironCount}개";
-            if (resultGoldOreText != null) resultGoldOreText.text = $"금광석 획득 : {result.goldOreCount}개";
-            if (resultEarnedGoldText != null) resultEarnedGoldText.text = $"라운드 획득 골드 : +{result.earnedGold} G";
-            if (resultTotalGoldText != null) resultTotalGoldText.text = $"총 보유 골드 : {upgrades.totalGold} G";
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"총 채굴 완료 횟수: {MiningForgeBootstrap.SessionClicks}회");
+            sb.AppendLine(
+                $"이번 판 획득 광석 -> 돌:{MiningForgeBootstrap.SessionMinedOres[OreKind.Stone]} " +
+                $"구리:{MiningForgeBootstrap.SessionMinedOres[OreKind.Copper]} " +
+                $"석탄:{MiningForgeBootstrap.SessionMinedOres[OreKind.Coal]} " +
+                $"철광석:{MiningForgeBootstrap.SessionMinedOres[OreKind.Iron]} " +
+                $"보석:{MiningForgeBootstrap.SessionMinedOres[OreKind.Gem]}");
+            sb.AppendLine($"제작한 무기/장신구: {MiningForgeBootstrap.SessionCraftedCount}개");
+            sb.AppendLine($"대장간 판매 수익: {MiningForgeBootstrap.SessionEarnedGold} G");
+            sb.Append($"현재 보유 골드: {MiningForgeBootstrap.Gold} G");
+            resultBodyText.text = sb.ToString();
         }
     }
 }
